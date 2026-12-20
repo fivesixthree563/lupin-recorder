@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fivesixthree Email Gateway</title>
+<style>
+:root{color-scheme:light;--ink:#142a2b;--teal:#146c65;--line:#d9e5e4;--paper:#f2f6f5;font-family:system-ui,sans-serif;background:var(--paper);color:var(--ink)}
+*{box-sizing:border-box}body{margin:0}header{background:#193f3e;color:white;padding:24px 20px}header div{max-width:630px;margin:auto}header h1{font-size:22px;margin:0}header p{margin:8px 0 0;color:#c9e5e0;font-size:14px}main{max-width:670px;margin:auto;padding:22px 16px}section{background:white;border:1px solid var(--line);border-radius:14px;padding:20px;margin:0 0 16px}h2{font-size:18px;margin:0 0 10px}p{font-size:14px;line-height:1.6;margin:8px 0;color:#405c5b}label{font-size:14px;font-weight:650;display:block;margin-top:16px}input{width:100%;padding:12px;margin-top:7px;border:1px solid #b6cbc8;border-radius:8px;font:inherit;color:var(--ink);background:#fff}button{border:0;border-radius:8px;background:var(--teal);color:#fff;padding:12px 15px;font:inherit;font-weight:600;cursor:pointer}button.secondary{background:#e1eeeb;color:#1b5752}button:disabled{opacity:.6;cursor:wait}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.status{margin-top:16px;padding:12px;border-radius:8px;background:#edf4f3;white-space:pre-wrap;font-size:14px}.ok{background:#e4f5e9;color:#165b39}.error{background:#fff0e2;color:#873a16}code{background:#e6efed;padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}small{color:#405c5b;font-size:12px}
+</style>
+</head>
+<body>
+<header><div><h1>Fivesixthree Email Gateway</h1><p>Secure test console · mail.fivesixthree.uk</p></div></header>
+<main>
+<section><h2>Test email delivery</h2><p>Send a message with synthetic CSV and JSON attachments to the recipient configured for the lupin project. No research records are included.</p>
+<label for="key">Lupin submission key</label>
+<input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Enter your project key">
+<div class="actions"><button id="generate" class="secondary" type="button">Generate key</button><button id="copy" class="secondary" type="button">Copy key</button><button id="show" class="secondary" type="button">Show key</button></div>
+<p><small>For initial setup only: generate a random key, copy it to Netlify as <code>GATEWAY_LUPIN_TOKEN</code>, deploy again, and use the same key here. Do not regenerate a key after setup unless you intend to rotate it.</small></p>
+<div class="actions"><button id="send" type="button">Send test email</button></div>
+<div class="status" id="status" role="status" aria-live="polite">Waiting for test.</div>
+</section>
+<section><h2>Connection details</h2><p>Endpoint</p><code id="url"></code><p>Client ID: <code>lupin</code></p><p>Sender: <code>reports@mail.fivesixthree.uk</code></p></section>
+</main>
+<script>
+const key=document.getElementById('key'),status=document.getElementById('status'),send=document.getElementById('send');
+const endpoint=new URL('/.netlify/functions/send-report',location.href);
+document.getElementById('url').textContent=endpoint.href;
+let attempt=null;
+function message(s,kind=''){status.textContent=s;status.className='status '+kind}
+document.getElementById('generate').onclick=()=>{
+  if(key.value&&!confirm('Replace the key currently entered?'))return;
+  key.value=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
+  message('Generated a random submission key. Copy it into the Netlify environment variable before testing.');
+};
+document.getElementById('copy').onclick=async()=>{
+  if(!key.value){message('Enter or generate a key first.','error');return}
+  try{await navigator.clipboard.writeText(key.value);message('Key copied. Keep it confidential.')}
+  catch{key.type='text';key.focus();key.select();message('Copy the selected key manually.')}
+};
+document.getElementById('show').onclick=()=>{
+  key.type=key.type==='password'?'text':'password';
+  document.getElementById('show').textContent=key.type==='password'?'Show key':'Hide key';
+};
+send.onclick=async()=>{
+  if(key.value.trim().length<32){message('Enter the configured submission key (at least 32 characters).','error');return}
+  if(!attempt)attempt=crypto.randomUUID();
+  send.disabled=true;message('Requesting test email…');
+  try{
+    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key.value.trim(),'X-Gateway-Client':'lupin'},body:JSON.stringify({schema:'fivesixthree-report-v1',kind:'test',submission_id:attempt})});
+    const data=await response.json();
+    if(!response.ok||!data.ok){message(data.error||'Test failed. Check the Netlify configuration.','error');return}
+    message('Accepted by Resend. Check your inbox for the two dummy attachments.\nMessage ID: '+data.message_id,'ok');
+    attempt=null;
+  }catch(e){message('Could not reach the gateway. Check the deployed Netlify site and retry.','error')}
+  finally{send.disabled=false}
+};
+</script>
+</body></html>
