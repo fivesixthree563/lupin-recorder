@@ -27,4 +27,12 @@ function renderMap(){let a=routeOrder(),mode=state.route||'col',idx=a.findIndex(
 function renderDiary(){$('diaryTable').innerHTML='<tr><th>Date</th><th>Subject</th><th>Action</th><th>Operator</th><th>Notes</th><th>Status</th></tr>'+state.diary.map(r=>'<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')}function addDiary(){let r=['dd','ds','da','do','dn'].map(x=>$(x).value);if(!r[0]||!r[1]||!r[2]){alert('Date, subject and action required.');return}state.diary.push([...r,'Recorded']);persist();renderDiary();['ds','da','dn'].forEach(x=>$(x).value='')}
 function download(name,text,type){let u=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}function downloadCSV(name,header,rows){let quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';download(name,'\ufeff'+[header,...rows].map(r=>r.map(quote).join(',')).join('\r\n'),'text/csv;charset=utf-8')}function exportObs(){downloadCSV('lupin_observations.csv',base.header,Object.values(state.obs).sort((a,b)=>a[0].localeCompare(b[0])||a[2]-b[2]))}async function restore(el){try{let s=JSON.parse(await el.files[0].text());if(!Array.isArray(s.schedule)||!Array.isArray(s.diary)||!s.obs||typeof s.obs!=='object')throw Error();if(confirm('Replace current records with this backup?')){state=s;persist();populateRoute();initVisits();$('operator').value=state.operator||'';renderPlan();renderDiary();refresh()}}catch(e){alert('Invalid backup.')}el.value=''}
 initVisits();$('operator').value=state.operator||'';$('dd').value=localNow().slice(0,10);renderPlan();renderDiary();refresh();persist();openVisit("A06");
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(error => {
+      console.warn('Offline installation failed:', error);
+    });
+  });
+}
 </script></html>
